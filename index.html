@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PRDO132 Grade Transmutation Tool</title>
+<style>
+  :root{
+    --navy:#1F3864; --teal:#2E8B8B; --red:#C0392B;
+    --band:#dcefef; --line:#cfe0e8; --ink:#23303a; --paper:#ffffff;
+    --soft:#eaf2f6; --zebra:#f7fafb;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;background:transparent;color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  .wrap{max-width:760px;margin:0 auto;padding:8px 6px 28px;}
+
+  .tool{
+    border:1px solid var(--line);border-radius:12px;overflow:hidden;
+    margin:0 0 22px;background:var(--paper);
+    box-shadow:0 1px 2px rgba(31,56,100,.04);
+  }
+  .tool > h2{
+    margin:0;background:var(--navy);color:#fff;font-size:15px;font-weight:700;
+    padding:13px 18px;display:flex;align-items:center;gap:9px;letter-spacing:.2px;
+  }
+  .tool > h2 .dot{width:9px;height:9px;border-radius:50%;background:var(--teal);flex:0 0 auto;}
+  .pad{padding:16px 18px 18px;}
+
+  .pickers{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;}
+  .field{display:flex;flex-direction:column;gap:5px;flex:1 1 150px;min-width:140px;}
+  .field label{font-size:12px;font-weight:700;color:var(--navy);text-transform:uppercase;letter-spacing:.4px;}
+  .field select{
+    appearance:none;-webkit-appearance:none;
+    font-size:15px;padding:9px 34px 9px 12px;border:1.5px solid var(--line);
+    border-radius:8px;background:var(--paper);color:var(--ink);cursor:pointer;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%231F3864' d='M1 1l5 5 5-5'/%3E%3C/svg%3E");
+    background-repeat:no-repeat;background-position:right 12px center;
+    transition:border-color .12s ease, box-shadow .12s ease;
+  }
+  .field select:focus{outline:none;border-color:var(--teal);box-shadow:0 0 0 3px rgba(46,139,139,.18);}
+
+  .times{font-size:22px;color:#9bb0bd;font-weight:300;padding-bottom:6px;flex:0 0 auto;}
+
+  .result{
+    flex:1 1 150px;min-width:140px;display:flex;flex-direction:column;gap:5px;
+  }
+  .result .rlabel{font-size:12px;font-weight:700;color:var(--navy);text-transform:uppercase;letter-spacing:.4px;}
+  .result .chip{
+    display:flex;align-items:center;justify-content:center;gap:8px;
+    background:var(--navy);color:#fff;border-radius:8px;padding:9px 12px;
+    font-size:20px;font-weight:800;min-height:42px;letter-spacing:.5px;
+  }
+  .result .chip.idle{background:var(--soft);color:#8aa0ad;font-weight:600;font-size:14px;letter-spacing:0;}
+  .verdict{font-size:12px;margin-top:2px;min-height:16px;font-weight:600;}
+  .verdict.pass{color:#1e7a4d;}
+  .verdict.fail{color:var(--red);}
+  .verdict.none{color:#9bb0bd;font-weight:500;}
+
+  .tablebox{margin-top:16px;overflow-x:auto;border:1px solid var(--line);border-radius:8px;}
+  table{border-collapse:collapse;width:100%;min-width:560px;}
+  caption{caption-side:top;text-align:left;font-size:12px;color:#5a6b76;padding:8px 10px;}
+  th,td{border:1px solid var(--line);text-align:center;font-size:12.5px;padding:6px 7px;position:relative;}
+  thead .corner{background:var(--soft);}
+  thead .axis{background:var(--teal);color:#fff;font-weight:700;}
+  thead .colh{background:var(--navy);color:#fff;font-weight:700;}
+  tbody .rowh{background:var(--soft);color:var(--navy);font-weight:700;}
+  tbody tr:nth-child(even) td{background:var(--zebra);}
+
+  /* highlight states (applied via JS classes) */
+  td.band, th.band{background:var(--band) !important;}
+  th.colh.hot{background:var(--red) !important;}
+  td.rowh.hot{background:var(--red) !important;color:#fff !important;}
+  td.cell.hot{
+    background:var(--navy) !important;color:#fff !important;font-weight:800;
+    box-shadow:inset 0 0 0 2px var(--red);
+  }
+
+  .hint{font-size:12.5px;color:#5a6b76;margin:2px 0 0;}
+  .footer{font-size:11.5px;color:#9aa7b0;text-align:center;margin-top:6px;}
+  .reset{
+    background:none;border:1px solid var(--line);border-radius:7px;color:var(--navy);
+    font-size:12px;font-weight:600;padding:7px 12px;cursor:pointer;margin-top:2px;
+  }
+  .reset:hover{background:var(--soft);}
+  @media (max-width:520px){
+    .pickers{gap:10px;}
+    .times{display:none;}
+    .field,.result{flex:1 1 100%;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- TOOL 1: CP x EXAM -->
+  <section class="tool" id="tool-cpx">
+    <h2><span class="dot"></span> Periodic Grade — Class Participation &amp; Examination</h2>
+    <div class="pad">
+      <p class="hint">Choose the Class Participation grade and the Examination grade. The periodic grade is pulled automatically, and the matching row and column are highlighted below.</p>
+      <div class="pickers">
+        <div class="field">
+          <label for="cpx-row">Class Participation</label>
+          <select id="cpx-row" data-axis="row"></select>
+        </div>
+        <div class="times">&times;</div>
+        <div class="field">
+          <label for="cpx-col">Examination</label>
+          <select id="cpx-col" data-axis="col"></select>
+        </div>
+        <div class="result">
+          <span class="rlabel">Periodic Grade</span>
+          <div class="chip idle" id="cpx-out">—</div>
+          <div class="verdict none" id="cpx-verdict">Select both grades</div>
+        </div>
+      </div>
+      <button class="reset" type="button" data-reset="cpx">Clear</button>
+      <div class="tablebox" id="cpx-tablebox"></div>
+    </div>
+  </section>
+
+  <!-- TOOL 2: LECTURE x LAB -->
+  <section class="tool" id="tool-leclab">
+    <h2><span class="dot"></span> Final Grade — Lecture &amp; Laboratory</h2>
+    <div class="pad">
+      <p class="hint">Choose the Lecture grade and the Laboratory / R.L.E. grade. The combined final grade is pulled automatically, and the matching row and column are highlighted below.</p>
+      <div class="pickers">
+        <div class="field">
+          <label for="lab-row">Lecture</label>
+          <select id="lab-row" data-axis="row"></select>
+        </div>
+        <div class="times">&times;</div>
+        <div class="field">
+          <label for="lab-col">Laboratory / R.L.E.</label>
+          <select id="lab-col" data-axis="col"></select>
+        </div>
+        <div class="result">
+          <span class="rlabel">Final Grade</span>
+          <div class="chip idle" id="lab-out">—</div>
+          <div class="verdict none" id="lab-verdict">Select both grades</div>
+        </div>
+      </div>
+      <button class="reset" type="button" data-reset="lab">Clear</button>
+      <div class="tablebox" id="lab-tablebox"></div>
+    </div>
+  </section>
+
+  <p class="footer">Centro Escolar University · PRDO132 Applied Optics · Source: CEU Transmutation Tables &amp; Student Handbook</p>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  // Column headers (left -> right) and row headers (top -> bottom) are identical for both tables.
+  var HEADERS = ["5.00","4.00","3.50","3.00","2.75","2.50","2.25","2.00","1.75","1.50","1.25","1.00"];
+  var ROWS    = ["1.00","1.25","1.50","1.75","2.00","2.25","2.50","2.75","3.00","3.50","4.00","5.00"];
+
+  // GRID[rowValue][colValue] = combined grade. Both tables share this grid.
+  var GRID = {
+    "1.00":["2.25","2.00","1.75","1.75","1.50","1.50","1.50","1.25","1.25","1.25","1.00","1.00"],
+    "1.25":["2.50","2.25","2.00","1.75","1.75","1.75","1.50","1.50","1.50","1.25","1.25","1.25"],
+    "1.50":["2.75","2.25","2.25","2.00","2.00","1.75","1.75","1.75","1.50","1.50","1.50","1.25"],
+    "1.75":["2.75","2.50","2.25","2.25","2.00","2.00","2.00","1.75","1.75","1.75","1.50","1.50"],
+    "2.00":["3.00","2.75","2.50","2.25","2.25","2.25","2.00","2.00","2.00","1.75","1.75","1.75"],
+    "2.25":["3.00","2.75","2.75","2.50","2.50","2.25","2.25","2.25","2.00","2.00","2.00","1.75"],
+    "2.50":["3.50","3.00","2.75","2.75","2.50","2.50","2.50","2.25","2.25","2.25","2.00","2.00"],
+    "2.75":["3.50","3.00","3.00","2.75","2.75","2.75","2.50","2.50","2.50","2.25","2.25","2.25"],
+    "3.00":["3.50","3.50","3.00","3.00","3.00","2.75","2.75","2.75","2.50","2.50","2.50","2.25"],
+    "3.50":["4.00","3.50","3.50","3.50","3.00","3.00","3.00","3.00","3.00","2.75","2.75","2.75"],
+    "4.00":["4.00","4.00","4.00","3.50","3.50","3.50","3.50","3.50","3.00","3.00","3.00","3.00"],
+    "5.00":["5.00","5.00","4.00","4.00","4.00","4.00","4.00","4.00","4.00","4.00","4.00","3.50"]
+  };
+
+  // Passing mark is 3.00; numerically a SMALLER number is better (1.00 best, 5.00 fail).
+  function isPass(grade){ return parseFloat(grade) <= 3.00; }
+
+  function buildSelect(sel, values, placeholder){
+    var opt = document.createElement("option");
+    opt.value = ""; opt.textContent = placeholder; opt.disabled = true; opt.selected = true;
+    sel.appendChild(opt);
+    values.forEach(function(v){
+      var o = document.createElement("option");
+      o.value = v; o.textContent = v;
+      sel.appendChild(o);
+    });
+  }
+
+  function buildTable(boxId, axisRowLabel, axisColLabel){
+    var box = document.getElementById(boxId);
+    var t = document.createElement("table");
+
+    var cap = document.createElement("caption");
+    cap.textContent = "Rows = " + axisRowLabel + " grade · Columns = " + axisColLabel + " grade · cell = combined grade";
+    t.appendChild(cap);
+
+    var thead = document.createElement("thead");
+    // banner row
+    var r1 = document.createElement("tr");
+    var corner = document.createElement("th"); corner.className="corner"; corner.rowSpan=2; corner.innerHTML = axisRowLabel + " &darr;";
+    r1.appendChild(corner);
+    var axis = document.createElement("th"); axis.className="axis"; axis.colSpan=HEADERS.length; axis.innerHTML = axisColLabel + " &rarr;";
+    r1.appendChild(axis);
+    thead.appendChild(r1);
+    // column header values
+    var r2 = document.createElement("tr");
+    HEADERS.forEach(function(h, i){
+      var th = document.createElement("th");
+      th.className="colh"; th.textContent=h; th.setAttribute("data-col", String(i));
+      r2.appendChild(th);
+    });
+    thead.appendChild(r2);
+    t.appendChild(thead);
+
+    var tbody = document.createElement("tbody");
+    ROWS.forEach(function(rv){
+      var tr = document.createElement("tr");
+      var rh = document.createElement("td");
+      rh.className="rowh"; rh.textContent=rv; rh.setAttribute("data-rowh", rv);
+      tr.appendChild(rh);
+      GRID[rv].forEach(function(g, ci){
+        var td = document.createElement("td");
+        td.className="cell";
+        td.textContent=g;
+        td.setAttribute("data-r", rv);
+        td.setAttribute("data-c", String(ci));
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    });
+    t.appendChild(tbody);
+    box.appendChild(t);
+    return t;
+  }
+
+  function clearHighlights(table){
+    var hot = table.querySelectorAll(".band,.hot");
+    for(var i=0;i<hot.length;i++){ hot[i].classList.remove("band","hot"); }
+  }
+
+  function highlight(table, rowVal, colIdx){
+    clearHighlights(table);
+    if(rowVal === "" && colIdx === null) return;
+
+    // Column header
+    if(colIdx !== null){
+      var ch = table.querySelector('th.colh[data-col="'+colIdx+'"]');
+      if(ch) ch.classList.add("hot");
+    }
+    // Row header
+    if(rowVal !== ""){
+      var rh = table.querySelector('td.rowh[data-rowh="'+rowVal+'"]');
+      if(rh) rh.classList.add("hot");
+    }
+    // Bands + intersection
+    var cells = table.querySelectorAll("td.cell");
+    for(var i=0;i<cells.length;i++){
+      var c = cells[i];
+      var r = c.getAttribute("data-r");
+      var ci = parseInt(c.getAttribute("data-c"),10);
+      var onRow = (rowVal !== "" && r === rowVal);
+      var onCol = (colIdx !== null && ci === colIdx);
+      if(onRow && onCol){ c.classList.add("hot"); }
+      else if(onRow || onCol){ c.classList.add("band"); }
+    }
+  }
+
+  function wire(prefix, axisRowLabel, axisColLabel){
+    var rowSel = document.getElementById(prefix+"-row");
+    var colSel = document.getElementById(prefix+"-col");
+    var out    = document.getElementById(prefix+"-out");
+    var verd   = document.getElementById(prefix+"-verdict");
+    var table;
+
+    buildSelect(rowSel, ROWS, "Select…");
+    buildSelect(colSel, HEADERS, "Select…");
+    table = buildTable(prefix+"-tablebox", axisRowLabel, axisColLabel);
+
+    function update(){
+      var rv = rowSel.value;
+      var cv = colSel.value;
+      var colIdx = cv === "" ? null : HEADERS.indexOf(cv);
+
+      highlight(table, rv, colIdx);
+
+      if(rv !== "" && colIdx !== null){
+        var grade = GRID[rv][colIdx];
+        out.textContent = grade;
+        out.classList.remove("idle");
+        var pass = isPass(grade);
+        verd.textContent = pass ? "Passing (≤ 3.00)" : "Failing (> 3.00)";
+        verd.className = "verdict " + (pass ? "pass" : "fail");
+      } else {
+        out.textContent = "—";
+        out.classList.add("idle");
+        verd.textContent = "Select both grades";
+        verd.className = "verdict none";
+      }
+    }
+
+    rowSel.addEventListener("change", update);
+    colSel.addEventListener("change", update);
+
+    document.querySelector('[data-reset="'+prefix+'"]').addEventListener("click", function(){
+      rowSel.selectedIndex = 0;
+      colSel.selectedIndex = 0;
+      update();
+    });
+  }
+
+  wire("cpx", "Class Participation", "Examination");
+  wire("lab", "Lecture", "Laboratory");
+})();
+</script>
+</body>
+</html>
